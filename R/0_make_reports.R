@@ -197,6 +197,10 @@ do_it <- function(i, overwrite = TRUE) {
   
 }
 
+# for test runs or single-renders
+# do_it(51)   # Senate District 25, the rural case
+# do_it(1)    # City of Milwaukee, to see the tighter city framing
+
 walk(1:nrow(these_leges), do_it)
 
 

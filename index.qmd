@@ -58,11 +58,11 @@ leges_sf |>
                 "target='_blank'>{house} District {district}</a>"))) |> 
   select("Elected Body" = house,
          District = district,
-         Incumbent = name,
+         `Elected Official` = name,
          `Report Link`) |> 
   reactable(elementId = "myTable", columns = list(
     District = colDef(minWidth = 50),
-    Incumbent = colDef(
+    `Elected Official` = colDef(
       style = function(value) {
         if (value == "Vacant") {
           list(color = glue("{col2hex('grey60')}"), fontStyle = "italic")
@@ -78,7 +78,7 @@ leges_sf |>
   highlight = TRUE, 
   showPageSizeOptions = TRUE, 
   language = reactableLang(
-    searchPlaceholder = "Search incumbent, elected body, or district"
+    searchPlaceholder = "Search elected official, elected body, or district"
     ),
   defaultColDef = colDef(align = "center"),
   theme = this_theme())

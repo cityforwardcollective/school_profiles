@@ -2,7 +2,7 @@
 title: "`r glue::glue('{params$house} School Profiles')`"
 subtitle: |
   | `r params$district`
-  | `r glue::glue('Incumbent: {params$representative}')`
+  | `r glue::glue('Elected official: {params$representative}')`
   | `r glue::glue('Last updated: {Sys.Date() |> format.Date("%B %Y")}')`
 mainfont: Verdana
 sansfont: Georgia
@@ -13,7 +13,7 @@ params:
   representative: "David Crowley"
   honorific: "County Executive"
   house: "Milwaukee County"
-  school_year: "2024-25"
+  school_year: "2025-26"
 knitr:
   opts_chunk: 
     R.options:
@@ -63,7 +63,7 @@ leges_sf <- read_rds("../data/electeds_with_sf_2024.rda")
 
 wip10 <- read_rds("../data/wi_10_cities.rda")
 mke <- st_read("../../shapefiles/Milwaukee/City Limits/citylimit.shp")
-cfc_scored <- read_rds("../../report_cards_2024_25/data/cfc_scored.rda")
+cfc_scored <- read_rds("../../report_cards_2025_26/data/cfc_scored.rda")
 
 ####################################################################
 # This was how I geocoded schools before adding the geocoded table #
@@ -109,6 +109,18 @@ cfc_scored <- read_rds("../../report_cards_2024_25/data/cfc_scored.rda")
 # city_limits <- st_read("../../Shapefiles/Milwaukee/City Limits/citylimit.shp") |> 
 #   st_transform(crs = st_crs(leges_sf))
 
+# Rating colors, matching the Fall 2026 report card data brief: reds below
+# "Meets Expectations", blues at and above it, darkest at the two extremes.
+# Kept separate from the sector colors so color never means two things.
+rating_cols <- c(
+  "No Rating" = "#bfbfbf",
+  "Fails to Meet Expectations" = "#c0392b",
+  "Meets Few Expectations" = "#e8a598",
+  "Meets Expectations" = "#b8cfea",
+  "Exceeds Expectations" = "#7fa8d9",
+  "Significantly Exceeds Expectations" = "#003349"
+)
+
 make_data <- function(district, mke = FALSE) {
   
   if (!mke) {
@@ -119,6 +131,13 @@ make_data <- function(district, mke = FALSE) {
   
   geo_schools <- start |>  
     filter(school_year == params$school_year) |> 
+    # TEMP: Shalom High and NOVA are Partnership schools in 2025-26 but are
+    # miscoded as Traditional Public in wisconsink12. Remove once the package is fixed.
+    mutate(accurate_agency_type = ifelse(dpi_true_id %in% c("3619_1072", "3619_1074"),
+                                         "Partnership", accurate_agency_type)) |> 
+    # Partnership schools are excluded from all profile analysis,
+    # consistent with CFC methodology elsewhere
+    filter(accurate_agency_type != "Partnership") |> 
     left_join(geocodes |> 
                 select(-school_year)) |> 
     left_join(cfc_scored) |> 
@@ -226,7 +245,9 @@ make_data <- function(district, mke = FALSE) {
 
 
 dist <- leges_sf |> 
-  filter(house == params$house & district == params$district)
+  filter(house == params$house & district == params$district) |> 
+  # leaflet needs lat/long; the district boundaries are stored in Web Mercator (meters)
+  st_transform(crs = 4326)
 
 ar <- (st_area(dist) / 1e6 * .0028) |> 
   round(1)
@@ -238,7 +259,9 @@ cent <- dist |>
   st_centroid() |> 
   st_coordinates()
 
-bb <- st_bbox(st_buffer(dist, as.numeric(st_area(dist)) * .0001))
+# margin around the district = half its approximate width, so the map is
+# framed sensibly for small city districts and large rural ones alike
+bb <- st_bbox(st_buffer(dist, sqrt(as.numeric(st_area(dist))) * .5))
 
 in_mke <- st_intersects(st_as_sfc(bb), mke)[[1]]
 
@@ -309,12 +332,7 @@ The ratings below represent CFC's high-quality school metric. This metric uses t
 c <- make_data(params$district)
 
 c$c <- c$c |> 
-  mutate(rating_fill = case_when(
-    meets == "No Rating" ~ cfc_sector_cols[4],
-    meets == "Not Meeting Expectations" ~ cfc_sector_cols[3],
-    meets == "Meeting Expectations" ~ cfc_sector_cols[2],
-    meets == "Exceeding Expectations" ~ cfc_sector_cols[1]
-  ))
+  mutate(rating_fill = unname(rating_cols[as.character(clean_rating)]))
 
 enr_by_rc <- c$c |> 
   ggplot(aes(clean_rating, enr, fill = rating_fill)) +
@@ -342,7 +360,7 @@ enr_by_rc <- c$c |>
 enr_by_quality <- c$c |> 
   ggplot(aes(meets, enr, fill = rating_fill)) +
   geom_col(width = .5) +
-  geom_text(aes(label = comma(stat(y), 1)), vjust = -.25, 
+  geom_text(aes(label = comma(stat(y), 1), group = meets), vjust = -.25, 
             stat = "summary", fun = sum, family = "Verdana") +
   scale_x_discrete(labels = function(x) str_wrap(x, 10),
                    drop = FALSE) +
@@ -394,12 +412,7 @@ if (nrow(c_mke$clean_rated) > 0 &
     params$house != "City of Milwaukee" &
     (nrow(c_mke$clean_rated) != nrow(c$clean_rated))) {
   c_mke$c <- c_mke$c |> 
-  mutate(rating_fill = case_when(
-    meets == "No Rating" ~ cfc_sector_cols[4],
-    meets == "Not Meeting Expectations" ~ cfc_sector_cols[3],
-    meets == "Meeting Expectations" ~ cfc_sector_cols[2],
-    meets == "Exceeding Expectations" ~ cfc_sector_cols[1]
-  ))
+  mutate(rating_fill = unname(rating_cols[as.character(clean_rating)]))
 
   enr_by_rc <- c_mke$c |> 
     ggplot(aes(clean_rating, enr, fill = rating_fill)) +
@@ -426,7 +439,7 @@ if (nrow(c_mke$clean_rated) > 0 &
   enr_by_quality <- c_mke$c |> 
     ggplot(aes(meets, enr, fill = rating_fill)) +
     geom_col(width = .5) +
-    geom_text(aes(label = comma(stat(y), 1)), vjust = -.25, 
+    geom_text(aes(label = comma(stat(y), 1), group = meets), vjust = -.25, 
               stat = "summary", fun = sum, family = "Verdana") +
     scale_x_discrete(labels = function(x) str_wrap(x, 10),
                      drop = FALSE) +
@@ -489,19 +502,8 @@ cc <- c$clean_rated |>
                                         "Public Charter Schools",
                                         "Private Schools")))
 
-part <- c$clean_rated |> 
-  filter(accurate_agency_type == "Partnership") |> 
-  summarise(total = sum(school_enrollment)) |> 
-  pull(total)
-
-if (!is.na(part)) {
-  if (part > 0) {
-    cap <- glue("{part} students enrolled in Partnership schools included here with ",
-                "Public Charter School enrollment.")
-  } else {
-    cap <- ""
-  }
-}
+# Partnership schools are filtered out in make_data(); no caption needed
+cap <- ""
 
 # sector enrollment
 
@@ -511,7 +513,11 @@ enr_by_sector <- cc |>
                     <span style='font-size:8pt;'>({label_percent()(perc)})</span>")) |> 
   # filter(organisation_type != "State institution") |> 
   ggplot(aes(broad_agency_type, enr)) +
-  geom_col(fill = cfc_dark_green, width = .5) +
+  # sector colors from the Spring 2026 brand standards
+  geom_col(aes(fill = broad_agency_type), width = .5, show.legend = FALSE) +
+  scale_fill_manual(values = c("Traditional District Schools" = "#003349",
+                               "Public Charter Schools" = "#6998ab",
+                               "Private Schools" = "#ed902d")) +
   geom_textbox(aes(label = lab), halign = 0.5,
             family = "Verdana-Bold", vjust = -.01,
             box.color = NA, fill = NA) +
