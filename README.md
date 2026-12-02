@@ -10,6 +10,11 @@ district, hosted on GitHub Pages, with a searchable index page linking to each o
 
 File names use the **district, not the incumbent**, so links never change when officials do.
 
+Each district also has a **one-page profile** (added December 2026), alongside the full PDF:
+
+- One-pagers: `compiled_one_pagers/{house}/{house} District {district} One-Pager.pdf`
+  (Mayor and County Executive: `compiled_one_pagers/{house}/{house} One-Pager.pdf`)
+
 ## How it fits together
 
 | Piece | Where | What it does |
@@ -20,13 +25,16 @@ File names use the **district, not the incumbent**, so links never change when o
 | Profile template | `template_report/template_report.qmd` | One profile. Finds every school inside the district polygon. |
 | Renderer | `R/0_make_reports.R` | Loops over all rows of the `.rda` and renders the template to `compiled_reports/`. |
 | Index page | `index.qmd` -> `index.html` | Searchable table built from the same `.rda`. |
+| One-pager data | `R/one_pager_data.R` | Writes `data/one_pager_data.csv`: one row per district with every figure the one-pager prints. |
+| One-pager maps | `R/one_pager_maps.R` | Draws a locator map per district into `template_one_pager/maps/`. |
+| One-pager build | `template_one_pager/build_one_pagers.py` + `template.html` | Python. Fills the HTML template from the CSV and prints each page to PDF with Chrome. |
 
 Everything is keyed on `electeds_with_sf_2024.rda`. The file name keeps "2024" on purpose:
 about ten scripts read it by that name.
 
 ## Annual update
 
-Do these in order. Steps 1-3 are data, 4-6 are rendering, 7 is publishing.
+Do these in order. Steps 1-3 are data, 4-7 are rendering, 8 is publishing.
 
 ### 1. Update the school data (`wisconsink12`)
 
@@ -95,18 +103,44 @@ Requirements on the machine: a Mapbox token (for the locator map), Georgia and V
 the font paths in the template's setup chunk, `../shapefiles/Milwaukee/City Limits/`, and
 the `cityforwardcollective` package.
 
-### 6. Rebuild the index page
+### 6. Build the one-pagers
+
+R builds the data and maps; Python lays out the pages.
+
+1. In `R/one_pager_data.R`, update the parameters at the top: `this_sy`, the four per-pupil
+   funding figures (from By the Numbers) and the `cfc_scored.rda` path. Run the script. It
+   writes `data/one_pager_data.csv` and prints the citywide funding-gap check.
+2. Run `source("R/one_pager_maps.R")`. It should leave 158 PNGs in `template_one_pager/maps/`.
+   Only needed when district lines or the roster's districts change, but it is quick.
+3. In Terminal, from the repo root:
+
+   ```
+   python3 -m pip install --user jinja2 playwright     # first time only
+   python3 template_one_pager/build_one_pagers.py --only "Senate:25" "Common Council:1"
+   python3 template_one_pager/build_one_pagers.py
+   ```
+
+   The first build line is a two-district test; the second builds all 158 into
+   `compiled_one_pagers/`. `--milwaukee` builds only districts that overlap the city.
+
+Requirements: Python 3, Google Chrome, and Trebuchet MS installed (it ships with macOS). If
+the font is missing the pages fall back to Fira Sans. The funding per-pupil labels in
+`build_one_pagers.py` (`PER_PUPIL`) must match the figures in `R/one_pager_data.R`.
+
+### 7. Rebuild the index page
 
 Render `index.qmd` (`quarto render index.qmd`). It reads the same `.rda`, so the incumbent
 names in the table update here.
 
-### 7. Check and publish
+### 8. Check and publish
 
 1. Spot-check a Milwaukee district, a rural district, the Mayor and the County Executive:
    incumbent name on the title page, school year on the charts, a populated school list.
-2. Confirm `compiled_reports/` still has 99 / 33 / 15 / 9 / 1 / 1 files.
-3. Commit `compiled_reports/`, `index.html`, `index_files/` and `data/electeds_with_sf_2024.rda`,
-   then push to `main`. GitHub Pages serves the repo as is.
+2. Confirm `compiled_reports/` and `compiled_one_pagers/` each have 99 / 33 / 15 / 9 / 1 / 1
+   files, and that every one-pager is a single page.
+3. Commit `compiled_reports/`, `compiled_one_pagers/`, `template_one_pager/`, `index.html`,
+   `index_files/`, `data/electeds_with_sf_2024.rda` and `data/one_pager_data.csv`, then push
+   to `main`. GitHub Pages serves the repo as is.
 
 ## Optional outputs
 
@@ -136,3 +170,36 @@ Not part of the profile pipeline. Run only if you need them.
 - **Virtual schools** count wherever their one address is.
 - **Private schools** are choice and SNSP participants only, using the "Private - Choice
   Students" report card.
+
+## One-pager method
+
+The one-pager uses the same school universe and rules as the full profile (same sectors,
+Partnership schools excluded, CFC ratings, schools placed by geocode). What is specific to it:
+
+- **Percent not meeting expectations** is among students in rated schools, as on By the
+  Numbers. The comparison figure is the same calculation for all Wisconsin schools.
+- **Funding section** prints only for districts that overlap the City of Milwaukee and
+  contain Milwaukee charter or private choice schools (49 districts in 2025-26).
+- **Funding gap** is calculated school by school: Milwaukee charter and private choice
+  enrollment in the district times each sector's per-pupil gap with MPS. Private enrollment
+  is split between K-8 and 9-12 using each school's share of students in grades 9-12 from the
+  grade-level enrollment table. That table covers all students, not only choice students, so
+  the split is an estimate for schools serving both bands.
+- **District figures are not scaled to the published citywide number.** They sum to about
+  $290M against the $285M CFC publishes, which uses DPI's Milwaukee program FTE counts and
+  includes Partnership students at the charter rate. The aim is to be ballpark right; the
+  page prints rounded figures ("About $27M"). `data/one_pager_funding_check.csv` shows the
+  reconciliation.
+- **Academy of Excellence** (`0000_1652`) is included at its full report card enrollment and
+  footnoted with an asterisk on the districts that contain it. It enrolls students through
+  the Milwaukee, Racine and statewide choice programs, so it raises those districts' gap.
+- **Districts that reach past the city** (under 95% of students in Milwaukee schools) show
+  Milwaukee's per-pupil figures in the orange call-out instead of in the sector cards, so
+  MPS funding is not printed beside suburban districts' schools.
+- **Who it serves** shows the two largest racial or ethnic groups in the district, so the
+  tiles differ from page to page. Students with disabilities covers district and charter
+  schools only.
+- **Brand:** CFC Brand Rules (updated 11/17/2026): Trebuchet MS, dark green, the CFC
+  wordmark (`template_one_pager/logo.svg`), Spring 2026 sector colors. Rating colors match
+  the full profile and the Fall 2026 data brief.
+

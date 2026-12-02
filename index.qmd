@@ -15,6 +15,7 @@ library(sf)
 library(glue)
 
 base <- "https://cityforwardcollective.github.io/school_profiles/compiled_reports"
+base_op <- "https://cityforwardcollective.github.io/school_profiles/compiled_one_pagers"
 
 leges_sf <- read_rds("data/electeds_with_sf_2024.rda")
 
@@ -49,19 +50,28 @@ col2hex <- function(x, alpha = FALSE) {
 leges_sf |> 
   as_tibble() |> 
   # select(house, district:party_aff) |>
-  mutate("Report Link" = case_when(
+  mutate("Full Report" = case_when(
     title == "Mayor" ~ glue("<a href='{base}/{house}/{house}.pdf'",
                             "target='_blank'>{house}</a>"),
     title == "County Executive" ~ glue("<a href='{base}/{house}/{house}.pdf'",
                                        "target='_blank'>{house}</a>"),
     TRUE ~ glue("<a href='{base}/{house}/{house} District {district}.pdf'",
                 "target='_blank'>{house} District {district}</a>"))) |> 
+  mutate("One-Pager" = case_when(
+    title %in% c("Mayor", "County Executive") ~
+      glue("<a href='{base_op}/{house}/{house} One-Pager.pdf'",
+           "target='_blank'>One-pager</a>"),
+    TRUE ~ glue("<a href='{base_op}/{house}/{house} District {district} One-Pager.pdf'",
+                "target='_blank'>One-pager</a>"))) |> 
   select("Elected Body" = house,
          District = district,
          `Elected Official` = name,
-         `Report Link`) |> 
+         `One-Pager`,
+         `Full Report`) |> 
   reactable(elementId = "myTable", columns = list(
-    District = colDef(minWidth = 50),
+    # wide enough that "City of Milwaukee" and "Milwaukee County" are not cut off
+    `Elected Body` = colDef(minWidth = 130),
+    District = colDef(minWidth = 130),
     `Elected Official` = colDef(
       style = function(value) {
         if (value == "Vacant") {
@@ -70,9 +80,12 @@ leges_sf |>
         
       }
     ),
-    `Report Link` = colDef(html = TRUE, 
+    `One-Pager` = colDef(html = TRUE, 
+                         style = list(fontSize = ".75rem"),
+                         minWidth = 90),
+    `Full Report` = colDef(html = TRUE, 
                            style = list(fontSize = ".75rem"),
-                           minWidth = 125)
+                           minWidth = 150)
   ), 
   searchable = TRUE, 
   highlight = TRUE, 

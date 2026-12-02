@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ house_label }} {{ title }} — District School Profile</title>
+<style>
+  @page { size: Letter; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 8.5in; height: 11in; }
+  body {
+    font-family: "Trebuchet MS", "Fira Sans", sans-serif;
+    color: {{ colors.dark_green }};
+    font-size: 9.5pt;
+    line-height: 1.3;
+    display: grid;
+    grid-template-columns: 2.75in 1fr;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  svg text { font-family: "Trebuchet MS", "Fira Sans", sans-serif; }
+
+  /* ---- left column ---- */
+  .side {
+    background: #ecf2fa;
+    padding: .42in .3in .32in .38in;
+    display: flex; flex-direction: column;
+    height: 11in;
+  }
+  .logo { height: .5in; width: auto; max-width: 100%; display: block; margin-bottom: .26in; }
+  .kicker { font-size: 7.5pt; letter-spacing: .12em; font-weight: 700; color: #ed902d; text-transform: uppercase; }
+  .house { font-size: 10.5pt; margin-top: 2pt; }
+  h1 { font-size: 26pt; line-height: 1.05; margin: 2pt 0 5pt; }
+  h1.long { font-size: 20pt; }
+  .official { font-size: 9.5pt; }
+  .official b { font-weight: 700; }
+  .map { width: 100%; display: block; margin-top: .2in; border: 1px solid #c9c9c4; }
+  .caption { font-size: 7pt; margin-top: 3pt; opacity: .85; }
+  h2 { font-size: 11.5pt; margin-bottom: 8pt; }
+  .side h2 { margin-top: .22in; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6pt; }
+  .tile { background: #fff; padding: 6pt 7pt; }
+  .tile .v { font-size: 15pt; font-weight: 700; line-height: 1.1; }
+  .tile .l { font-size: 7.5pt; line-height: 1.2; margin-top: 1pt; }
+  .also { font-size: 7.5pt; margin-top: 5pt; }
+  .headline { margin-top: .22in; border-top: 1.5pt solid {{ colors.dark_green }}; padding-top: 8pt; }
+  .headline .v { font-size: 26pt; font-weight: 700; line-height: 1; }
+  .headline .l { font-size: 9pt; margin-top: 3pt; }
+  .headline .cmp { font-size: 8pt; margin-top: 4pt; opacity: .9; }
+  .funding { margin-top: .16in; background: #ed902d; color: #fff; padding: 9pt 10pt; }
+  .funding .v { font-size: 18pt; font-weight: 700; line-height: 1; white-space: nowrap; }
+  .funding .l { font-size: 8.5pt; margin-top: 3pt; }
+  .funding .pp { border-top: 1px solid rgba(255,255,255,.6); margin-top: 7pt; padding-top: 6pt; font-size: 7.5pt; line-height: 1.45; }
+  .funding .pp b { font-weight: 700; white-space: nowrap; font-size: 7pt; }
+  .funding .pp table { width: 100%; border-collapse: collapse; }
+  .funding .pp td:last-child { text-align: right; font-weight: 700; }
+  .spacer { flex: 1; }
+  .stamp { font-size: 7pt; opacity: .85; }
+
+  /* ---- right column ---- */
+  .main { padding: .42in .42in .32in .36in; display: flex; flex-direction: column; height: 11in; }
+  .main section + section { margin-top: .4in; }
+  .enroll { display: flex; align-items: center; gap: .28in; }
+  .enroll .big { font-size: 10pt; margin-bottom: 6pt; }
+  .enroll .big b { font-size: 19pt; }
+  .legend-row { display: flex; align-items: flex-start; gap: 6pt; margin-top: 5pt; }
+  .dot { width: 9pt; height: 9pt; border-radius: 50%; margin-top: 2.5pt; flex: none; }
+  .legend-row .n { font-weight: 700; font-size: 10.5pt; }
+  .legend-row .s { font-size: 8.5pt; }
+
+  .key { display: flex; gap: 12pt; font-size: 7.5pt; margin-bottom: 6pt; }
+  .key span::before { content: ""; display: inline-block; width: 8pt; height: 8pt; margin-right: 4pt; vertical-align: -1pt; background: var(--c); }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9pt; }
+  .card { border-top: 4pt solid var(--c); background: #f7f7f4; padding: 8pt 9pt 9pt; }
+  .card h3 { font-size: 9.5pt; line-height: 1.2; height: 24pt; }
+  .card .n { font-size: 16pt; font-weight: 700; line-height: 1.1; margin-top: 3pt; }
+  .card .s { font-size: 8pt; }
+  .bar { display: flex; height: 10pt; margin: 7pt 0 5pt; background: #e3e3df; }
+  .bar i { display: block; height: 100%; }
+  .card .q { font-size: 8pt; line-height: 1.25; }
+  .card .q b { font-size: 10pt; }
+  .card .pp { border-top: 1px solid #c9c9c4; margin-top: 7pt; padding-top: 6pt; font-size: 7.5pt; }
+  .card .pp .amt { font-size: 10.5pt; font-weight: 700; }
+  .card .pp .row { white-space: nowrap; display: block; }
+  .card .pp .gap { color: #c0392b; font-weight: 700; font-size: 8pt; }
+  .card .pp .note { font-size: 7pt; }
+  .card.empty .none { font-size: 8.5pt; margin-top: 8pt; opacity: .8; }
+
+  .notes { font-size: 6.5pt; line-height: 1.35; opacity: .9; }
+  .notes p + p { margin-top: 3pt; }
+  .foot { display: flex; justify-content: space-between; font-size: 7.5pt; border-top: 1px solid #c9c9c4; padding-top: 6pt; margin-top: 8pt; }
+  .foot b { font-weight: 700; }
+</style>
+</head>
+<body>
+
+<aside class="side">
+  <img class="logo" src="{{ logo }}" alt="City Forward Collective">
+  <div class="kicker">District School Profile</div>
+  <div class="house">{{ house_label }}</div>
+  <h1{% if title|length > 12 %} class="long"{% endif %}>{{ title }}</h1>
+  <div class="official">Elected official: <b>{{ official }}</b></div>
+
+  <img class="map" src="{{ map }}" alt="Map of the district">
+  <div class="caption">{{ map_caption }}</div>
+
+  <h2>Who it serves</h2>
+  <div class="tiles">
+    {% for t in tiles %}<div class="tile"><div class="v">{{ t.value }}</div><div class="l">{{ t.label }}</div></div>
+    {% endfor %}
+  </div>
+  <div class="also">Also: {{ also }}</div>
+
+  <div class="headline">
+    <div class="v">{{ pct_not_meeting }}</div>
+    <div class="l">of students attend schools not meeting expectations</div>
+    <div class="cmp">Wisconsin overall: {{ statewide_pct }}</div>
+  </div>
+
+  {% if show_funding %}
+  <div class="funding">
+    <div class="v">About {{ funding_gap }}</div>
+    <div class="l">less in core funding this year for Milwaukee charter and private school students in this district{% if has_aoe %}*{% endif %}</div>
+    {% if crossing %}
+    <div class="pp">
+      <b>Milwaukee per-pupil funding, 2026-27</b>
+      <table>
+        <tr><td>Milwaukee Public Schools</td><td>{{ pp.district }}</td></tr>
+        <tr><td>Public charter schools</td><td>{{ pp.charter }}</td></tr>
+        <tr><td>Private schools, K-8</td><td>{{ pp.private_k8 }}</td></tr>
+        <tr><td>Private schools, 9-12</td><td>{{ pp.private_hs }}</td></tr>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="spacer"></div>
+  <div class="stamp">{{ school_year }} school data{% if show_funding %} · 2026-27 funding{% endif %}<br>Updated {{ updated }}</div>
+</aside>
+
+<main class="main">
+  <section>
+    <h2>Enrollment by school sector</h2>
+    <div class="enroll">
+      {{ donut }}
+      <div>
+        <div class="big"><b>{{ total }}</b> students in {{ n_schools }} schools</div>
+        {% for s in sectors %}
+        <div class="legend-row">
+          <span class="dot" style="background: {{ s.color }}"></span>
+          <div><span class="n">{{ s.students }} · {{ s.share }}</span><br><span class="s">{{ s.label }} ({{ s.schools }})</span></div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>{% if cards_have_funding %}Quality and funding, sector by sector{% else %}Quality, sector by sector{% endif %}</h2>
+    <div class="key">
+      <span style="--c: {{ colors.not_meeting }}">Not meeting expectations</span>
+      <span style="--c: {{ colors.meeting }}">Meeting or exceeding</span>
+      <span style="--c: {{ colors.no_rating }}">No rating</span>
+    </div>
+    <div class="cards">
+      {% for s in sectors %}
+      <div class="card{% if s.empty %} empty{% endif %}" style="--c: {{ s.color }}">
+        <h3>{{ s.label }}</h3>
+        {% if s.empty %}
+        <div class="none">No schools in this district</div>
+        {% else %}
+        <div class="n">{{ s.students }}</div>
+        <div class="s">students · {{ s.schools }} school{% if s.schools != 1 %}s{% endif %}</div>
+        <div class="bar">{% for b in s.bar %}<i style="width: {{ b.w }}%; background: {{ b.color }}"></i>{% endfor %}</div>
+        {% if s.pct_not_meeting %}<div class="q"><b>{{ s.pct_not_meeting }}</b> in schools not meeting expectations</div>
+        {% else %}<div class="q">No rated schools</div>{% endif %}
+        {% if s.pp %}
+        <div class="pp">
+          2026-27 per pupil{% if s.key == "district" %} (MPS){% endif %}<br>
+          <span class="row"><span class="amt">{{ s.pp }}</span>{% if s.pp_gap %} <span class="gap">{{ s.pp_gap }}</span>{% endif %}{% if s.pp_note and s.key != "district" %} <span class="note">{{ s.pp_note }}</span>{% endif %}</span>
+          {% if s.pp2 %}<span class="row"><span class="amt">{{ s.pp2 }}</span> <span class="gap">{{ s.pp2_gap }}</span> <span class="note">{{ s.pp2_note }}</span></span>{% endif %}
+        </div>
+        {% endif %}
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section>
+    <h2>Enrollment by CFC school quality rating</h2>
+    {{ rating_chart }}
+  </section>
+
+  <div class="spacer"></div>
+
+  <div class="notes">
+    <p>Schools are counted in the district where they are located. Private schools are those in Wisconsin's school choice programs; their figures cover choice students. "Not meeting expectations" means a CFC rating of Fails to Meet or Meets Few Expectations; percentages are of students in rated schools. CFC's rating weights achievement and growth equally, using Wisconsin Report Card data.</p>
+    <p>†Students with disabilities: district and charter schools only. Private schools are not required to identify students with disabilities in the same way.</p>
+    {% if show_funding %}<p>Core per-pupil funding, 2026-27, state and local; excludes state and federal categorical aids such as special education. The district figure is an estimate: Milwaukee charter and private choice enrollment in the district multiplied by each sector's per-pupil gap with MPS, with private enrollment split between K-8 and 9-12.</p>{% endif %}
+    {% if has_aoe %}<p>*Includes Academy of Excellence ({{ aoe_students }} students), which enrolls students through the Milwaukee, Racine and statewide choice programs.</p>{% endif %}
+    <p>Sources: Wisconsin Department of Public Instruction; CFC analysis.</p>
+  </div>
+  <div class="foot">
+    <span>Full district profile: <b>cityforwardcollective.github.io/school_profiles</b></span>
+    <span>cityforwardcollective.org</span>
+  </div>
+</main>
+
+</body>
+</html>
